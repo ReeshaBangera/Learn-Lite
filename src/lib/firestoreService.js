@@ -93,32 +93,6 @@ export const getImageGenerations = async (userId) => {
   }
 };
 
-// Document Analysis Operations
-export const saveDocumentAnalysis = async (userId, analysisData) => {
-  try {
-    const analysisRef = collection(db, 'documentAnalysis', userId, 'analyses');
-    await addDoc(analysisRef, {
-      ...analysisData,
-      timestamp: new Date().toISOString()
-    });
-  } catch (error) {
-    console.error('Failed to save document analysis to Firestore:', error);
-    throw error;
-  }
-};
-
-export const getDocumentAnalyses = async (userId) => {
-  try {
-    const analysisRef = collection(db, 'documentAnalysis', userId, 'analyses');
-    const q = query(analysisRef, orderBy('timestamp', 'desc'));
-    const querySnapshot = await getDocs(q);
-    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  } catch (error) {
-    console.error('Failed to get document analyses from Firestore:', error);
-    throw error;
-  }
-};
-
 // Document Mining Operations
 export const saveDocumentMining = async (userId, miningData) => {
   try {

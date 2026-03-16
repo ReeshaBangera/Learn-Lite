@@ -89,7 +89,7 @@ const Home = () => {
             </Button>
           </Link>
 
-          <Link to="/document-analysis">
+          <Link to="/document-mining">
             <Button
               size="lg"
               variant="outline"
@@ -101,7 +101,7 @@ const Home = () => {
               "
             >
               <FileText className="mr-2 h-5 w-5" />
-              Analyze Documents
+              Mine Documents
             </Button>
           </Link>
         </div>

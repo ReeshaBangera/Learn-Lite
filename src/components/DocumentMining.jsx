@@ -20,8 +20,8 @@ const DocumentMining = () => {
   const [loading, setLoading] = useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [showVisualization, setShowVisualization] = useState(false);
-  const [selectedChartType, setSelectedChartType] = useState('bar');
-  const [selectedMetric, setSelectedMetric] = useState(null);
+  const [selectedChartType, setSelectedChartType] = useState('pie');
+  const [selectedColumn, setSelectedColumn] = useState(null);
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
@@ -213,30 +213,146 @@ const DocumentMining = () => {
     URL.revokeObjectURL(url);
   };
 
-  const getFirstNumericColumn = () => {
-    if (!analysis?.cleanedData?.length) return null;
-    const firstRow = analysis.cleanedData[0];
-    return Object.keys(firstRow).find((key) => typeof firstRow[key] === 'number');
+  const getAllColumns = () => {
+    if (!analysis?.cleanedData?.length) return [];
+    return Object.keys(analysis.cleanedData[0]);
   };
 
-  const getFirstCategoricalColumn = () => {
-    if (!analysis?.cleanedData?.length) return null;
-    const firstRow = analysis.cleanedData[0];
-    return Object.keys(firstRow).find((key) => typeof firstRow[key] === 'string');
-  };
-
-  const numericColumn = getFirstNumericColumn();
-  const categoricalColumn = getFirstCategoricalColumn();
-
-  const getPieData = () => {
-    if (!categoricalColumn) return [];
+  const getFrequencyData = (column) => {
+    if (!column || !analysis?.cleanedData?.length) return [];
 
     const counts = {};
     for (const row of analysis.cleanedData) {
-      const key = row[categoricalColumn];
+      const key = String(row[column] || 'Empty');
       counts[key] = (counts[key] || 0) + 1;
     }
-    return Object.keys(counts).map((k) => ({ name: k, value: counts[k] }));
+    return Object.keys(counts)
+      .map((k) => ({ name: k, value: counts[k] }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 20); // Limit to top 20 for visibility
+  };
+
+  const getNumericSeriesData = (column) => {
+    if (!column || !analysis?.cleanedData?.length) return [];
+
+    return analysis.cleanedData.slice(0, 50).map((row, i) => {
+      const value = parseFloat(row[column]);
+      return {
+        name: `Entry ${i + 1}`,
+        value: isNaN(value) ? 0 : value,
+      };
+    });
+  };
+
+  const getGroupedNumericData = (groupColumn, numericColumn) => {
+    if (!groupColumn || !numericColumn || !analysis?.cleanedData?.length) return [];
+
+    const grouped = {};
+    for (const row of analysis.cleanedData) {
+      const key = String(row[groupColumn] || 'Other');
+      const value = parseFloat(row[numericColumn]) || 0;
+      if (!grouped[key]) {
+        grouped[key] = [];
+      }
+      grouped[key].push(value);
+    }
+
+    return Object.keys(grouped).map((k) => ({
+      name: k,
+      value: grouped[k].reduce((a, b) => a + b, 0) / grouped[k].length,
+    }));
+  };
+
+  const columns = getAllColumns();
+  const displayColumn = selectedColumn || (columns.length > 0 ? columns[0] : null);
+
+  const renderChart = () => {
+    if (!displayColumn) return <p className="text-indigo-300">No data to visualize</p>;
+
+    const chartType = selectedChartType;
+
+    if (chartType === 'bar') {
+      const data = getFrequencyData(displayColumn);
+      if (data.length === 0) return <p className="text-indigo-300">No data available for this column</p>;
+
+      return (
+        <BarChart data={data}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#4c1d95" />
+          <XAxis dataKey="name" stroke="#818cf8" angle={-45} textAnchor="end" height={100} />
+          <YAxis stroke="#818cf8" />
+          <Tooltip contentStyle={{ backgroundColor: '#1e1b4b', border: '1px solid #4c1d95', color: '#a5b4fc' }} />
+          <Legend />
+          <Bar dataKey="value" fill="#8884d8" name="Frequency" />
+        </BarChart>
+      );
+    }
+
+    if (chartType === 'line') {
+      const data = getNumericSeriesData(displayColumn);
+      if (data.length === 0) return <p className="text-indigo-300">No data available for this column</p>;
+
+      return (
+        <LineChart data={data}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#4c1d95" />
+          <XAxis dataKey="name" stroke="#818cf8" />
+          <YAxis stroke="#818cf8" />
+          <Tooltip contentStyle={{ backgroundColor: '#1e1b4b', border: '1px solid #4c1d95', color: '#a5b4fc' }} />
+          <Legend />
+          <Line type="monotone" dataKey="value" stroke="#8884d8" name="Values" strokeWidth={2} dot={{ fill: '#8884d8', r: 4 }} />
+        </LineChart>
+      );
+    }
+
+    if (chartType === 'pie' || chartType === 'donut') {
+      const data = getFrequencyData(displayColumn);
+      if (data.length === 0) return <p className="text-indigo-300">No data available for this column</p>;
+
+      return (
+        <PieChart>
+          <Pie
+            data={data}
+            cx="50%"
+            cy="50%"
+            labelLine={false}
+            label={({ name, value }) => `${name}: ${value}`}
+            outerRadius={chartType === 'donut' ? 100 : 120}
+            innerRadius={chartType === 'donut' ? 60 : 0}
+            fill="#8884d8"
+            dataKey="value"
+          >
+            {data.map((entry, index) => (
+              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+            ))}
+          </Pie>
+          <Tooltip contentStyle={{ backgroundColor: '#1e1b4b', border: '1px solid #4c1d95', color: '#a5b4fc' }} />
+        </PieChart>
+      );
+    }
+
+    if (chartType === 'stacked') {
+      const data = getFrequencyData(displayColumn);
+      if (data.length === 0) return <p className="text-indigo-300">No data available for this column</p>;
+
+      const stackedData = data.map((item) => ({
+        name: item.name,
+        value: item.value,
+        value2: Math.floor(item.value * 0.6),
+      }));
+
+      return (
+        <BarChart data={stackedData}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#4c1d95" />
+          <XAxis dataKey="name" stroke="#818cf8" angle={-45} textAnchor="end" height={100} />
+          <YAxis stroke="#818cf8" />
+          <Tooltip contentStyle={{ backgroundColor: '#1e1b4b', border: '1px solid #4c1d95', color: '#a5b4fc' }} />
+          <Legend />
+          <Bar dataKey="value" fill="#8884d8" name="Primary" stackId="a" />
+          <Bar dataKey="value2" fill="#82ca9d" name="Secondary" stackId="a" />
+        </BarChart>
+      );
+    }
+
+    return <p className="text-indigo-300">Select a chart type</p>;
   };
 
   return (
@@ -398,35 +514,42 @@ const DocumentMining = () => {
               mt-6 p-6 rounded-3xl
               bg-slate-950 border border-indigo-700/40
             ">
-              <div className="flex gap-4 mb-4">
-                <select
-                  className="bg-slate-900 border border-indigo-700/40 text-indigo-200 p-2 rounded-lg"
-                  value={selectedChartType}
-                  onChange={(e) => setSelectedChartType(e.target.value)}
-                >
-                  <option value="bar">Bar</option>
-                  <option value="line">Line</option>
-                  <option value="pie">Pie</option>
-                  <option value="donut">Donut</option>
-                  <option value="stacked">Stacked</option>
-                </select>
-
-                {numericColumn && (
+              <h3 className="text-indigo-300 font-semibold mb-4">Data Visualization</h3>
+              <div className="flex flex-wrap gap-4 mb-6">
+                <div className="flex flex-col gap-2">
+                  <label className="text-sm text-indigo-400">Chart Type</label>
                   <select
                     className="bg-slate-900 border border-indigo-700/40 text-indigo-200 p-2 rounded-lg"
-                    value={selectedMetric}
-                    onChange={(e) => setSelectedMetric(e.target.value)}
+                    value={selectedChartType}
+                    onChange={(e) => setSelectedChartType(e.target.value)}
                   >
-                    {Object.keys(analysis.cleanedData[0])
-                      .filter(k => typeof analysis.cleanedData[0][k] === "number")
-                      .map(k => <option key={k}>{k}</option>)}
+                    <option value="pie">Pie</option>
+                    <option value="donut">Donut</option>
+                    <option value="bar">Bar</option>
+                    <option value="line">Line</option>
+                    <option value="stacked">Stacked</option>
                   </select>
+                </div>
+
+                {columns.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <label className="text-sm text-indigo-400">Select Column</label>
+                    <select
+                      className="bg-slate-900 border border-indigo-700/40 text-indigo-200 p-2 rounded-lg"
+                      value={selectedColumn || columns[0]}
+                      onChange={(e) => setSelectedColumn(e.target.value)}
+                    >
+                      {columns.map(col => (
+                        <option key={col} value={col}>{col}</option>
+                      ))}
+                    </select>
+                  </div>
                 )}
               </div>
 
               <div className="h-[400px]">
                 <ResponsiveContainer width="100%" height="100%">
-                  {/* Charts unchanged */}
+                  {renderChart()}
                 </ResponsiveContainer>
               </div>
             </div>

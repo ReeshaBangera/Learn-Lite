@@ -1,7 +1,7 @@
 
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
-import { MessageSquare, BookMarked, Image, FileText } from "lucide-react";
+import { MessageSquare, BookMarked, Image } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 
@@ -51,16 +51,6 @@ const Navbar = () => {
                 <span>Images</span>
               </Button>
             </Link>
-            <Link to="/document-analysis">
-              <Button
-                variant={location.pathname === "/document-analysis" ? "default" : "ghost"}
-                className="flex items-center space-x-2"
-              >
-                <FileText className="h-4 w-4" />
-                <span>Documents</span>
-              </Button>
-            </Link>
-
           </div>
         </div>
       </div>

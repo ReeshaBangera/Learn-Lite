@@ -4,7 +4,6 @@ import { motion } from "framer-motion";
 import {
   MessageSquare,
   Image as ImageIcon,
-  FileText,
   BookMarked,
   LogOut,
   User,
@@ -27,7 +26,6 @@ const Sidebar = () => {
     { icon: Home, label: "Home", path: "/" },
     { icon: MessageSquare, label: "Chat with AI", path: "/chat" },
     { icon: ImageIcon, label: "Image Generation", path: "/image-generation" },
-    { icon: FileText, label: "Document Analysis", path: "/document-analysis" },
     { icon: Database, label: "Document Mining", path: "/document-mining" },
     { icon: BookMarked, label: "Saved Chats", path: "/saved-chats" },
     { icon: SettingsIcon, label: "Settings", path: "/settings" },

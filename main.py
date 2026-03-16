@@ -66,6 +66,10 @@ def extract_text_from_pdf(file: UploadFile):
 
 
 # ---------------- API ----------------
+@app.get('/health')
+async def health_check():
+    return {"status": "healthy", "service": "Learn Lite AI Backend"}
+
 @app.post('/analyze')
 async def analyze_document(content: str = Form(None), file: UploadFile = File(None)):
     global LATEST_DOCUMENT_TEXT
@@ -74,9 +78,22 @@ async def analyze_document(content: str = Form(None), file: UploadFile = File(No
         raise HTTPException(status_code=400, detail="Provide either content or file")
 
     if file:
-        if file.content_type != 'application/pdf':
-            raise HTTPException(status_code=400, detail="Only PDF supported")
-        text = extract_text_from_pdf(file)
+        # Extract text based on file type
+        content_type = file.content_type
+        if content_type == 'application/pdf':
+            text = extract_text_from_pdf(file)
+        elif content_type in ['text/plain', 'text/csv', 'text/html', 'text/xml']:
+            content = await file.read()
+            text = content.decode('utf-8', errors='ignore')
+        elif content_type.startswith('application/msword') or content_type.startswith('application/vnd.openxmlformats-officedocument'):
+            content = await file.read()
+            text = content.decode('utf-8', errors='ignore')
+        else:
+            try:
+                content = await file.read()
+                text = content.decode('utf-8', errors='ignore')
+            except:
+                raise HTTPException(status_code=400, detail=f"Unsupported file type: {content_type}")
     elif content:
         text = content
     else:
